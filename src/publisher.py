@@ -80,7 +80,7 @@ def _match_new(page, before_ids: set[str], text: str) -> dict | None:
 
 
 def publish_reply(page, target_url: str, text: str) -> dict:
-    """Повертає ok, url, id. ok=True лише якщо поле очистилось або коментар видно на сторінці."""
+    """Повертає успіх лише після виявлення нового коментаря на сторінці."""
     try:
         page.goto(target_url, wait_until="domcontentloaded", timeout=45000)
         page.wait_for_timeout(2500)
@@ -110,7 +110,13 @@ def publish_reply(page, target_url: str, text: str) -> dict:
         if _norm(text)[:40] and _norm(text)[:40] in _norm(left):
             _screenshot(page, "publish_still_in_box.png")
             return {"ok": False, "url": "", "id": "", "error": "текст лишився в полі, публікація не підтвердилась"}
-        return {"ok": True, "url": "", "id": "", "error": ""}
+        _screenshot(page, "publish_not_confirmed.png")
+        return {
+            "ok": False,
+            "url": "",
+            "id": "",
+            "error": "не вдалося підтвердити появу коментаря на сторінці"
+        }
     except SystemExit:
         raise
     except Exception as exc:

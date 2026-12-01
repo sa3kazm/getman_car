@@ -9,7 +9,8 @@ ai:
   url: http://localhost:11434
   model: gemma3:12b
   timeout: 300
-  min_score: 7
+  min_score: 5
+  comment_min_score: 7
   min_comment_fit: 5
   discussion_min_score: 7
   keep_categories:
@@ -17,11 +18,11 @@ ai:
   - discussion
 agent:
   enabled: true
-  max_new_comments_per_run: 0
+  max_new_comments_per_run: 1
   max_followups_per_run: 0
   max_followups_per_dialog: 4
   min_confidence: 6
-  dry_run: true
+  dry_run: false
 keywords:
 - оренда автомобіля
 - порадьте прокат авто

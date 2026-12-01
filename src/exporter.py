@@ -171,6 +171,88 @@ def append_lead_rows(path: Path, rows: list[dict]) -> int:
     return added
 
 
+
+
+def recreate_lead_rows(path: Path, rows: list[dict]) -> int:
+    """Створює Leads.xlsx заново лише з кандидатами поточного запуску."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Leads"
+    ws.append(LEAD_HEADERS)
+
+    for cell in ws[1]:
+        cell.font = Font(bold=True)
+
+    widths = (18, 22, 22, 70, 46, 16, 55, 16)
+    for col, width in zip("ABCDEFGH", widths):
+        ws.column_dimensions[col].width = width
+
+    ws.freeze_panes = "A2"
+
+    seen = set()
+    added = 0
+
+    for lead in rows:
+        url = str(lead.get("post_url") or "").strip()
+        if not url or url in seen:
+            continue
+
+        try:
+            score = float(lead.get("ai_score") or 0)
+        except (TypeError, ValueError):
+            score = 0
+
+        if score < 5:
+            continue
+
+        ws.append([
+            lead.get("date", ""),
+            lead.get("username", ""),
+            lead.get("username", ""),
+            _clean(str(lead.get("text", ""))),
+            url,
+            lead.get("ai_score", ""),
+            _clean(str(lead.get("reason", ""))),
+            lead.get("status", ""),
+        ])
+
+        row_num = ws.max_row
+        _link(ws.cell(row=row_num, column=LEAD_LINK_COL))
+        ws.cell(row=row_num, column=4).alignment = Alignment(
+            wrap_text=True, vertical="top"
+        )
+        ws.cell(row=row_num, column=7).alignment = Alignment(
+            wrap_text=True, vertical="top"
+        )
+
+        seen.add(url)
+        added += 1
+
+    temp_path = path.with_name(path.stem + ".tmp" + path.suffix)
+    try:
+        wb.save(temp_path)
+        wb.close()
+        temp_path.replace(path)
+    except PermissionError:
+        wb.close()
+        if temp_path.exists():
+            temp_path.unlink()
+        raise SystemExit(
+            f"Не вдалося оновити {path.name}. Закрийте файл в Excel і запустіть знову."
+        )
+    except Exception:
+        wb.close()
+        if temp_path.exists():
+            temp_path.unlink()
+        raise
+
+    return added
+
+
+
 def append_dialog_row(path: Path, row: dict) -> None:
     wb, ws = _open_sheet(path, DIALOG_HEADERS, (18, 22, 46, 55, 46, 55, 46, 55, 46, 22))
     ws.append([

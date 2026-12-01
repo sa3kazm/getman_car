@@ -9,7 +9,7 @@ from src.utils import resolve_path
 
 log = logging.getLogger("ai")
 
-PROMPT_VERSION = 4
+PROMPT_VERSION = 5
 
 FAST_PROMPT = """Classify a social media post for Getmancar, a carsharing and car-rental company.
 
@@ -25,6 +25,11 @@ Categories:
 
 Important:
 - A mention of "carsharing", "rent", "rental" or "car" alone is NOT a lead.
+- The author must need an actual CAR to drive. Looking for a parking space, parking spot, garage, EV charging station, charger or place to charge a car is NOT a Getmancar lead.
+- Requests to rent or buy a parking space, garage or parking spot must be classified as other.
+- Questions about parking availability or EV charging availability are NOT car rental requests.
+- Do not confuse renting a parking space with renting a car.
+- If the author is looking for a car to rent, classify as lead only when that need is explicit or clearly implied.
 - A question about someone else's past experience is NOT automatically a lead.
 - Complaints about another company are NOT leads unless the author clearly wants to rent a car or find an alternative now.
 - Do not assume the author wants to rent just because they discuss rental services.

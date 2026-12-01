@@ -80,21 +80,6 @@ def _clean_text(raw: str, username: str) -> str:
         out.append(line)
     return "\n".join(out)
 
-def _clean_text(raw: str, username: str) -> str:
-    out = []
-    for line in raw.splitlines():
-        line = line.strip()
-        low = line.lower()
-        if not line or low == username.lower() or low in SKIP_LINES:
-            continue
-        if re.fullmatch(r"[\d.,KkMmКк]+", line):                       # лічильники лайків
-            continue
-        if re.fullmatch(r"\d+\s?(s|m|h|d|w|с|хв|год|д|тиж)\.?", low):  # "5h", "2 год"
-            continue
-        out.append(line)
-    return "\n".join(out)
-
-
 def _normalize(item: dict, keyword: str) -> dict:
     username = item["username"]
     return {

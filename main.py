@@ -17,7 +17,7 @@ from src.exporter import (
     DIALOG_HEADERS,
     LEAD_HEADERS,
     append_dialog_row,
-    append_lead_rows,
+    recreate_lead_rows,
     ensure_workbook,
     known_lead_links,
 )
@@ -63,7 +63,7 @@ def lead_status(post: dict, config: dict, published_id: str) -> str:
     keep = set(ai_cfg.get("keep_categories", []))
     if post.get("ai_category") not in keep:
         return "не підходить"
-    if post.get("ai_score", 0) < ai_cfg.get("min_score", 6):
+    if post.get("ai_score", 0) < ai_cfg.get("comment_min_score", 7):
         return "не підходить"
     if post.get("ai_comment_fit", 0) < ai_cfg.get("min_comment_fit", 6):
         return "не підходить"
@@ -223,6 +223,10 @@ def publish_best(page, config, company, state, best: dict) -> str:
         agent_cfg.get("min_confidence", 6),
     )
 
+    print(f"Рішення генератора: action={decision.get('action')}, "
+          f"confidence={decision.get('confidence')}, "
+          f"причина={decision.get('why', '')}")
+
     if decision["action"] != "comment":
         print(f"Коментар не створено: {decision.get('why', '')}")
         return ""
@@ -349,19 +353,15 @@ def main():
                 published_id = outcome
 
     rows = []
-    for post in rejected:
-        rows.append({
-            "date": post.get("date", ""),
-            "username": post.get("username", ""),
-            "text": post.get("text", ""),
-            "post_url": post.get("post_url", ""),
-            "ai_score": "",
-            "reason": post.get("reject_reason", ""),
-            "status": "не підходить",
-        })
     for post in annotated:
-        if post.get("id") == retry_id:
+        try:
+            score = float(post.get("ai_score") or 0)
+        except (TypeError, ValueError):
+            score = 0
+
+        if score < 5:
             continue
+
         rows.append({
             "date": post.get("date", ""),
             "username": post.get("username", ""),
@@ -371,11 +371,9 @@ def main():
             "reason": post.get("ai_reason", ""),
             "status": lead_status(post, config, published_id),
         })
-    if "--reanalyze" in sys.argv:
-        print(f"REANALYZE ?????????. Excel ?? ??????????. ???????: {dialogs_path}")
-    else:
-        added = append_lead_rows(leads_path, rows)
-        print(f"Готово. Нових рядків у Leads.xlsx: {added}. Діалоги: {dialogs_path}")
+
+    added = recreate_lead_rows(leads_path, rows)
+    print(f"Готово. Нових рядків у Leads.xlsx: {added}. Діалоги: {dialogs_path}")
 
 
 if __name__ == "__main__":

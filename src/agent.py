@@ -13,6 +13,9 @@ COMMENT_PROMPT = """Ти пишеш один короткий коментар �
 - Жива розмовна українська, 1–3 короткі речення. Без канцеляриту і без вигляду рекламної розсилки.
 - Відповідай на конкретну публікацію. Не повторюй текст, який уже надсилали.
 - Не нав'язуй послугу. Якщо доречно, спочатку відреагуй на питання людини.
+- Не обов'язково ставити питання. Не завершуй кожен коментар питанням.
+- Якщо можна відповісти по суті без питання — просто дай відповідь.
+- Не вигадуй питання лише для продовження діалогу.
 - Коли згадуєш Getmancar, говори прямо, що це компанія, від якої ти пишеш. Не вдавай незалежного клієнта.
 - Не вигадуй особистий досвід оренди, відгук чи рекомендацію «як користувач».
 - Факти, ціни, авто, міста, умови і контакти бери лише з картки компанії нижче.
@@ -133,7 +136,7 @@ def _decision(data, min_confidence: int) -> dict:
 def choose_best(posts: list[dict], state: dict, config: dict) -> dict | None:
     ai_cfg = config["ai"]
     keep = set(ai_cfg.get("keep_categories", ["lead"]))
-    min_score = ai_cfg.get("min_score", 6)
+    min_score = ai_cfg.get("comment_min_score", 7)
     min_fit = ai_cfg.get("min_comment_fit", 6)
     discussion_min = ai_cfg.get("discussion_min_score", 7)
     blocked = set(state.get("commented_post_ids", [])) | set(state.get("declined_post_ids", []))
