@@ -5,49 +5,51 @@ browser:
   pause_max: 4.5
   pause_between_keywords_min: 8
   pause_between_keywords_max: 15
-
 ai:
-  url: "http://localhost:11434"
-  model: "gemma3:12b"
+  url: http://localhost:11434
+  model: gemma3:12b
   timeout: 300
-  min_score: 6
-  min_comment_fit: 6
+  min_score: 7
+  min_comment_fit: 5
   discussion_min_score: 7
-  keep_categories: ["lead", "discussion"]
-
+  keep_categories:
+  - lead
+  - discussion
 agent:
   enabled: true
-  max_new_comments_per_run: 1
-  max_followups_per_run: 2
+  max_new_comments_per_run: 0
+  max_followups_per_run: 0
   max_followups_per_dialog: 4
   min_confidence: 6
-
+  dry_run: true
 keywords:
-  - "оренда автомобіля"
-  - "каршеринг"
-  - "порадьте прокат авто"
-
+- оренда автомобіля
+- порадьте прокат авто
+- шукаю авто в оренду
+- де орендувати авто
+- порадьте каршеринг
+- нужная машина в аренду
+- ищу авто в аренду
+- посоветуйте каршеринг
+- rent a car
+- carsharing recommendation
 seller_patterns:
-  - 'здаю\s+(авто|машин)'
-  - 'здаємо\s+в\s+оренду'
-  - 'здам\s+авто'
-  - 'прокат\s+авто\s+(від|у\s+наявності)'
-  - 'наш\s+(автопарк|каршеринг|прокат)'
-  - 'бронюй(те)?\s+зараз'
-  - '\b(ми\s+здаємо|пропонуємо\s+оренду)\b'
-  - 'вільні\s+авто\s+сьогодні'
-
-topic_pattern: 'авто|машин|каршер|carsharing|car[\s-]?shar|прокат|оренд|rent|getmancar|гетьман'
-
-intent_pattern: 'порад|підкаж|шука|хочу|потріб|де\s|які\s|який|хто\s|цін|скільки|відгук|порівн|каршер|оренд|прокат|умов|recommend|looking|anyone|need|rent|чи\s+є|підкажіть|посовету'
-
+- здаю\s+(авто|машин)
+- здаємо\s+в\s+оренду
+- здам\s+авто
+- прокат\s+авто\s+(від|у\s+наявності)
+- наш\s+(автопарк|каршеринг|прокат)
+- бронюй(те)?\s+зараз
+- \b(ми\s+здаємо|пропонуємо\s+оренду)\b
+- вільні\s+авто\s+сьогодні
+topic_pattern: авто|машин|каршер|carsharing|car[\s-]?shar|прокат|оренд|rent|getmancar|гетьман
+intent_pattern: \u043f\u043e\u0440\u0430\u0434|\u043f\u0456\u0434\u043a\u0430\u0436|\u0448\u0443\u043a\u0430|\u0445\u043e\u0447\u0443|\u043f\u043e\u0442\u0440\u0456\u0431|\u0434\u0435\s|\u044f\u043a\u0456\s|\u044f\u043a\u0438\u0439|\u0445\u0442\u043e\s|\u0446\u0456\u043d|\u0441\u043a\u0456\u043b\u044c\u043a\u0438|\u0432\u0456\u0434\u0433\u0443\u043a|\u043f\u043e\u0440\u0456\u0432\u043d|\u043a\u0430\u0440\u0448\u0435\u0440|\u043e\u0440\u0435\u043d\u0434|\u043f\u0440\u043e\u043a\u0430\u0442|\u0443\u043c\u043e\u0432|recommend|looking|anyone|need|rent|\u0447\u0438\s+\u0454|\u043f\u0456\u0434\u043a\u0430\u0436\u0456\u0442\u044c|\u043f\u043e\u0441\u043e\u0432\u0435\u0442|\u043f\u043e\u0441\u043e\u0432\u0435\u0442|\u0438\u0449\u0443|\u043d\u0443\u0436\u043d|\u0430\u0440\u0435\u043d\u0434\u043e\u0432\u0430\u0442\u044c|\u0441\u043d\u044f\u0442\u044c\s+\u043c\u0430\u0448\u0438\u043d
 max_text_length: 800
-
 paths:
-  excel: "data/Leads.xlsx"
-  leads: "data/Leads.xlsx"
-  dialogs: "data/Dialogs.xlsx"
-  state: "data/agent_state.json"
-  stop: "data/STOP"
-  log: "logs/app.log"
-  copy_to: ""
+  excel: data/Leads.xlsx
+  leads: data/Leads.xlsx
+  dialogs: data/Dialogs.xlsx
+  state: data/agent_state.json
+  stop: data/STOP
+  log: logs/app.log
+  copy_to: ''

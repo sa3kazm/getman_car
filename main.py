@@ -29,7 +29,6 @@ from src.utils import load_company, load_config, resolve_path, setup_logging
 
 log = logging.getLogger("main")
 
-
 def ask_yes_no() -> bool:
     while True:
         answer = input("Опублікувати? Y або N: ").strip().lower()
@@ -77,6 +76,9 @@ def lead_status(post: dict, config: dict, published_id: str) -> str:
 
 def continue_dialogs(page, config, company, state) -> None:
     agent_cfg = config["agent"]
+    if agent_cfg.get("dry_run", False):
+        log.info("DRY RUN: ?????????? ?????????? ? ???????? ????????")
+        return
     sent = 0
     limit = agent_cfg.get("max_followups_per_run", 2)
     per_dialog = agent_cfg.get("max_followups_per_dialog", 4)
@@ -203,52 +205,64 @@ def continue_dialogs(page, config, company, state) -> None:
             sent += 1
             print("Відповідь у діалозі опубліковано.")
 
-
 def publish_best(page, config, company, state, best: dict) -> str:
-    """Повертає id опублікованого поста або порожній рядок. 'retry', якщо публікація зірвалась."""
+    """Генерує коментар; публікує лише після підтвердження."""
     agent_cfg = config["agent"]
-    if agent_cfg.get("max_new_comments_per_run", 1) < 1:
-        return ""
+
     if stopped(config["paths"]["stop"]):
-        print("Агента зупинено файлом data/STOP. Новий коментар не публікується.")
+        print("Агента зупинено.")
         return ""
 
     need = describe_one(best["text"], config["ai"])
     best["ai_need"] = need.get("need", "")
-    decision = generate_comment(best, company, config["ai"], agent_cfg.get("min_confidence", 6))
+
+    decision = generate_comment(
+        best,
+        company,
+        config["ai"],
+        agent_cfg.get("min_confidence", 6),
+    )
+
     if decision["action"] != "comment":
-        log.info("Агент пропустив найкращий пост: %s", decision.get("why"))
-        best["ai_reason"] = f"{best.get('ai_reason', '')} Агент пропустив: {decision.get('why', '')}".strip()
-        state["declined_post_ids"].append(best["id"])
-        save_state(config["paths"]["state"], state)
+        print(f"Коментар не створено: {decision.get('why', '')}")
         return ""
-    ok, why = validate_comment(decision["text"], company, state["sent_texts"])
+
+    ok, why = validate_comment(
+        decision["text"], company, state["sent_texts"]
+    )
+
     if not ok:
-        log.info("Коментар не пройшов перевірку: %s", why)
-        best["ai_reason"] = f"{best.get('ai_reason', '')} Перевірка відхилила текст: {why}".strip()
-        state["declined_post_ids"].append(best["id"])
-        save_state(config["paths"]["state"], state)
+        print(f"Коментар відхилено перевіркою: {why}")
         return ""
 
     show_candidate(best, decision["text"])
+
+    if agent_cfg.get("dry_run", False):
+        print("DRY RUN: коментар згенеровано, але НЕ опубліковано.")
+        return ""
+
+    if agent_cfg.get("max_new_comments_per_run", 1) < 1:
+        print("Ліміт публікацій — 0. Коментар НЕ опубліковано.")
+        return ""
+
     if not ask_yes_no():
-        state["declined_post_ids"].append(best["id"])
-        save_state(config["paths"]["state"], state)
         print("Коментар пропущено.")
         return ""
+
     if stopped(config["paths"]["stop"]):
         print("Зупинку знайдено. Коментар не опубліковано.")
         return ""
 
     result = publish_reply(page, best["post_url"], decision["text"])
+
     if not result["ok"]:
         print(f"Не опубліковано: {result['error']}")
-        print("Цю публікацію не записано як оброблену, наступний запуск зможе спробувати ще раз.")
         return "retry"
 
     when = stamp()
     state["commented_post_ids"].append(best["id"])
     state["sent_texts"].append(decision["text"])
+
     state["dialogs"][best["id"]] = {
         "post_id": best["id"],
         "post_url": best["post_url"],
@@ -268,6 +282,7 @@ def publish_best(page, config, company, state, best: dict) -> str:
             "at": when,
         }],
     }
+
     append_dialog_row(resolve_path(config["paths"]["dialogs"]), {
         "date": when,
         "author": best.get("username", ""),
@@ -276,13 +291,11 @@ def publish_best(page, config, company, state, best: dict) -> str:
         "our_url": result.get("url", ""),
         "status": "очікує відповіді",
     })
-    save_state(config["paths"]["state"], state)
-    if result.get("url"):
-        print(f"Коментар опубліковано: {result['url']}")
-    else:
-        print("Коментар надіслано. Посилання на нього Threads ще не показав, діалог збережено.")
-    return best["id"]
 
+    save_state(config["paths"]["state"], state)
+
+    print(f"Коментар опубліковано: {result.get('url', '')}")
+    return best["id"]
 
 def main():
     config = load_config()
@@ -316,10 +329,13 @@ def main():
             raw_path.write_text(json.dumps(posts, ensure_ascii=False), encoding="utf-8")
             log.info("Знайдено постів: %d", len(posts))
 
-        known = known_lead_links(leads_path)
-        posts = [post for post in posts if post.get("post_url") not in known]
-        log.info("Нових для таблиці: %d", len(posts))
-
+        reanalyze = "--reanalyze" in sys.argv
+        if reanalyze:
+            log.info("REANALYZE: ????????? ?????? ???? ?????????? ???????: %d", len(posts))
+        else:
+            known = known_lead_links(leads_path)
+            posts = [post for post in posts if post.get("post_url") not in known]
+            log.info("????? ??? ???????: %d", len(posts))
         kept, rejected = split_prefilter(posts, config)
         annotated = classify_posts(kept, config)
         best = choose_best(annotated, state, config)
@@ -355,8 +371,11 @@ def main():
             "reason": post.get("ai_reason", ""),
             "status": lead_status(post, config, published_id),
         })
-    added = append_lead_rows(leads_path, rows)
-    print(f"Готово. Нових рядків у Leads.xlsx: {added}. Діалоги: {dialogs_path}")
+    if "--reanalyze" in sys.argv:
+        print(f"REANALYZE ?????????. Excel ?? ??????????. ???????: {dialogs_path}")
+    else:
+        added = append_lead_rows(leads_path, rows)
+        print(f"Готово. Нових рядків у Leads.xlsx: {added}. Діалоги: {dialogs_path}")
 
 
 if __name__ == "__main__":

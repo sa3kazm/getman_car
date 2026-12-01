@@ -1,0 +1,53 @@
+browser:
+  headless: false
+  max_scrolls: 3
+  pause_min: 2.0
+  pause_max: 4.5
+  pause_between_keywords_min: 8
+  pause_between_keywords_max: 15
+
+ai:
+  url: "http://localhost:11434"
+  model: "gemma3:12b"
+  timeout: 300
+  min_score: 6
+  min_comment_fit: 6
+  discussion_min_score: 7
+  keep_categories: ["lead", "discussion"]
+
+agent:
+  enabled: true
+  max_new_comments_per_run: 0
+  max_followups_per_run: 0
+  max_followups_per_dialog: 4
+  min_confidence: 6
+
+keywords:
+  - "оренда автомобіля"
+  - "каршеринг"
+  - "порадьте прокат авто"
+
+seller_patterns:
+  - 'здаю\s+(авто|машин)'
+  - 'здаємо\s+в\s+оренду'
+  - 'здам\s+авто'
+  - 'прокат\s+авто\s+(від|у\s+наявності)'
+  - 'наш\s+(автопарк|каршеринг|прокат)'
+  - 'бронюй(те)?\s+зараз'
+  - '\b(ми\s+здаємо|пропонуємо\s+оренду)\b'
+  - 'вільні\s+авто\s+сьогодні'
+
+topic_pattern: 'авто|машин|каршер|carsharing|car[\s-]?shar|прокат|оренд|rent|getmancar|гетьман'
+
+intent_pattern: 'порад|підкаж|шука|хочу|потріб|де\s|які\s|який|хто\s|цін|скільки|відгук|порівн|каршер|оренд|прокат|умов|recommend|looking|anyone|need|rent|чи\s+є|підкажіть|посовету'
+
+max_text_length: 800
+
+paths:
+  excel: "data/Leads.xlsx"
+  leads: "data/Leads.xlsx"
+  dialogs: "data/Dialogs.xlsx"
+  state: "data/agent_state.json"
+  stop: "data/STOP"
+  log: "logs/app.log"
+  copy_to: ""
