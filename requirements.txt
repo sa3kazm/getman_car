@@ -1,0 +1,15 @@
+httpx
+python-dotenv
+pyyaml
+pandas
+openpyxl
+tenacity
+playwright
+python-dotenv
+pyyaml
+openpyxl
+playwright
+python-dotenv
+pyyaml
+openpyxl
+httpx

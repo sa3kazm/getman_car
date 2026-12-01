@@ -1,0 +1,2 @@
+Розпакуй у папку threads-leads із заміною файлів: config.yaml, src/ai_filter.py, src/filters.py.
+Потім: python main.py --reuse
