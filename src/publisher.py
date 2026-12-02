@@ -1,7 +1,6 @@
-"""Один коментар через вже відкриту сесію Playwright.
+﻿"""Один коментар через вже відкриту сесію Playwright.
 
-Пише в звичайне поле відповіді Threads і натискає кнопку публікації.
-Не обходить перевірку входу, капчу і підтвердження особи.
+Покращена версія: більш стійкі селектори + Ctrl+Enter + краще підтвердження.
 """
 import logging
 import re
@@ -27,45 +26,74 @@ def _screenshot(page, name: str) -> None:
 
 
 def _open_composer(page):
-    dialog = page.locator('[role="dialog"] [role="textbox"]')
+    # Вже відкритий діалог
+    dialog = page.locator('[role="dialog"] [role="textbox"], [role="dialog"] [contenteditable="true"]')
     if dialog.count() > 0:
         return dialog.last
-    box = page.locator('[role="textbox"]')
+
+    # Звичайне поле
+    box = page.locator('[role="textbox"], [contenteditable="true"]')
     if box.count() > 0:
         return box.last
+
+    # Клікаємо Reply
     for label in REPLY_LABELS:
         icon = page.locator(f'[aria-label="{label}"]').first
         if icon.count() > 0:
             icon.click()
-            page.wait_for_timeout(800)
+            page.wait_for_timeout(1200)
             break
-    dialog = page.locator('[role="dialog"] [role="textbox"]')
+
+    dialog = page.locator('[role="dialog"] [role="textbox"], [role="dialog"] [contenteditable="true"]')
     if dialog.count() > 0:
         return dialog.last
+
     box = page.locator('[contenteditable="true"]')
     if box.count() > 0:
         return box.last
+
     return None
 
 
 def _click_send(page, box) -> bool:
-    dialog = page.locator('[role="dialog"]')
-    if dialog.count() > 0:
-        scope = dialog.last
-    else:
-        scope = box.locator("xpath=ancestor::*[.//*[@role='button'] or .//button][1]")
-    for label in SEND_LABELS:
-        button = scope.get_by_role("button", name=label)
-        if button.count() == 0:
-            continue
-        target = button.last
+    """Спочатку Ctrl+Enter, потім пошук кнопки кількома способами."""
+    # 1. Ctrl+Enter — найнадійніший спосіб
+    try:
+        box.click()
+        page.keyboard.press("Control+Enter")
+        page.wait_for_timeout(1200)
         try:
-            if target.is_disabled():
-                continue
+            if not box.inner_text().strip():
+                return True
         except Exception:
             pass
-        target.click()
-        return True
+    except Exception:
+        pass
+
+    # 2. Пошук кнопки
+    dialog = page.locator('[role="dialog"]')
+    scope = dialog.last if dialog.count() > 0 else page
+
+    candidates = [
+        scope.get_by_role("button", name=re.compile(r"Post|Опублікувати|Опубликовать|Reply|Відповісти|Ответить", re.I)),
+        scope.locator('button[type="submit"]'),
+        scope.locator('[data-testid*="post"], [data-testid*="reply"]'),
+        scope.locator('div[role="button"]:has-text("Post"), div[role="button"]:has-text("Опублікувати")'),
+        scope.locator('[role="dialog"] button:not([disabled])').last,
+    ]
+
+    for candidate in candidates:
+        try:
+            if candidate.count() == 0:
+                continue
+            target = candidate.last
+            if target.is_disabled():
+                continue
+            target.click(timeout=2500)
+            return True
+        except Exception:
+            continue
+
     return False
 
 
@@ -83,33 +111,41 @@ def publish_reply(page, target_url: str, text: str) -> dict:
     """Повертає успіх лише після виявлення нового коментаря на сторінці."""
     try:
         page.goto(target_url, wait_until="domcontentloaded", timeout=45000)
-        page.wait_for_timeout(2500)
+        page.wait_for_timeout(2800)
         ensure_logged_in(page)
+
         before_ids = {post["id"] for post in read_posts(page)}
+
         box = _open_composer(page)
         if box is None:
             _screenshot(page, "publish_no_composer.png")
             return {"ok": False, "url": "", "id": "", "error": "не знайдено поле відповіді"}
+
         box.click()
         page.keyboard.press("Control+A")
         page.keyboard.press("Backspace")
-        box.press_sequentially(text, delay=12)
-        page.wait_for_timeout(400)
+        box.press_sequentially(text, delay=15)
+        page.wait_for_timeout(600)
+
         if not _click_send(page, box):
             _screenshot(page, "publish_no_button.png")
             return {"ok": False, "url": "", "id": "", "error": "не знайдено кнопку публікації"}
-        page.wait_for_timeout(3500)
+
+        page.wait_for_timeout(4000)
+
         found = _match_new(page, before_ids, text)
         if found:
             return {"ok": True, "url": found["post_url"], "id": found["id"], "error": ""}
-        left = ""
+
+        # Додаткова перевірка — чи поле очистилося
         try:
-            left = box.inner_text()
+            left = box.inner_text().strip()
+            if left and _norm(text)[:30] in _norm(left):
+                _screenshot(page, "publish_still_in_box.png")
+                return {"ok": False, "url": "", "id": "", "error": "текст лишився в полі, публікація не підтвердилась"}
         except Exception:
-            left = ""
-        if _norm(text)[:40] and _norm(text)[:40] in _norm(left):
-            _screenshot(page, "publish_still_in_box.png")
-            return {"ok": False, "url": "", "id": "", "error": "текст лишився в полі, публікація не підтвердилась"}
+            pass
+
         _screenshot(page, "publish_not_confirmed.png")
         return {
             "ok": False,
@@ -117,6 +153,7 @@ def publish_reply(page, target_url: str, text: str) -> dict:
             "id": "",
             "error": "не вдалося підтвердити появу коментаря на сторінці"
         }
+
     except SystemExit:
         raise
     except Exception as exc:
@@ -127,7 +164,7 @@ def publish_reply(page, target_url: str, text: str) -> dict:
 
 def open_thread(page, url: str) -> list[dict]:
     page.goto(url, wait_until="domcontentloaded", timeout=45000)
-    page.wait_for_timeout(2000)
+    page.wait_for_timeout(2200)
     ensure_logged_in(page)
     for _ in range(3):
         page.mouse.wheel(0, 1800)
